@@ -1,0 +1,6 @@
+__pycache__/
+logs/
+runs/
+reports/
+*.pt
+*.npz
