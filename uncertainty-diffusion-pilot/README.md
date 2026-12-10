@@ -36,3 +36,19 @@ bash run_dreamrec_check.sh
 | `logs/*.log` 和 `logs/*.exit` | 逐轮记录、采样进度和每次运行的退出码 |
 
 [DreamRec 源码](https://github.com/YangZhengyi98/DreamRec/tree/454133ca0dba08da09af3ef378acf44eebd2a914) · [训练权重所用的复现脚本](https://github.com/Flystray/DreamRec/commit/52324284973bc6ba8e29413cb8c5e92c530c0a49)
+
+## 训练逐步引导网络
+
+`train_guidance.py` 读取已有 GRU、DreamRec 权重及已保存的参考排名。它训练一个修正条件去噪预测的残差 MLP，以及一个根据前缀预测熵和时间步输出引导强度的门控网络。每次同时训练参数规模相同、仅输入时间信息的消融版本。验证 NDCG@20 选择训练轮次。两个版本使用相同的训练批次顺序、加噪样本与推理预算。
+
+```bash
+cd /home/uncertainty-diffusion-pilot
+for data in zhihu yc; do
+  for seed in 17 29 53; do
+    /root/miniconda3/bin/python -u train_guidance.py --dataset "$data" --seed "$seed" \
+      --output "learned-guidance/$data-$seed"
+  done
+done
+```
+
+每个输出目录含两个适配模块权重、逐行排名与 `result.json`。加载权重时使用同一归档 DreamRec 骨干，以及 JSON 中记录的预测温度和熵标准化参数。运行需要上轮实验对应种子的两个 `runs/` 目录和其中的文件。已有输出会触发退出，以保留此前结果。
