@@ -9,6 +9,7 @@ out=runs/zhihu-diagnosis
 mkdir -p "$out"
 python -u "$scripts/diagnose_zhihu.py" --helper-dir "$scripts" --out "$out/smoke" --smoke
 python -u "$scripts/diagnose_zhihu.py" --helper-dir "$scripts" --out "$out/weights" > "$out/diagnosis.jsonl"
+python -u "$scripts/diagnose_embedding_norms.py" --helper-dir "$scripts" --weights "$out/weights" > "$out/norms.jsonl"
 ```
 
 YooChoose 与 KuaiRec 的固定权重消融需要上一轮保存的 `fast-yc/baseline.pt`、`fast-ks/baseline.pt`。下面命令接受包含这两个目录的父路径。同步后的脚本目录已包含所需的辅助模块。
@@ -24,4 +25,15 @@ python -u "$scripts/audit_catalogs.py" --helper-dir "$prior" > "$out/catalog.jso
 python -u DreamRec.py --data zhihu --epoch 20 --timesteps 500 --lr 0.01 \
   --beta_sche linear --w 4 --optimizer adamw --diffuser_type mlp1 \
   --random_seed 100 --cuda 0 > "$out/upstream.log"
+```
+
+补充原脚本第 10 轮的权重检查时，用下列启动器在首次验证前保存权重并退出。启动器在内存中增加保存操作，原仓库文件保持原样。
+
+```bash
+mkdir -p "$out/stock-checkpoint"
+python -u "$scripts/capture_stock.py" "$out/stock-checkpoint/seed100-lr0.01-best.pt" \
+  --data zhihu --epoch 10 --timesteps 500 --lr 0.01 --beta_sche linear \
+  --w 4 --optimizer adamw --diffuser_type mlp1 --random_seed 100 --cuda 0
+python -u -c 'import sys; sys.path.insert(0,sys.argv.pop(1)); import diagnose_embedding_norms as d; d.SEEDS=(100,); d.main()' \
+  "$scripts" --helper-dir "$scripts" --weights "$out/stock-checkpoint" > "$out/stock-norms.jsonl"
 ```
